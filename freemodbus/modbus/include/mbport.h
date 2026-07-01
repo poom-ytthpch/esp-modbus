@@ -140,6 +140,8 @@ void            vMBMasterRunResRelease( void );
 
 uint64_t        xMBMasterPortGetTransactionId( void );
 
+void            vMBMasterHardReset( void );
+
 #endif // MB_MASTER_RTU_ENABLED || MB_MASTER_ASCII_ENABLED || MB_MASTER_TCP_ENABLED
 /* ----------------------- Serial port functions ----------------------------*/
 

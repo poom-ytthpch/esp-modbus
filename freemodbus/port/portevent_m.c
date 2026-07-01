@@ -360,4 +360,46 @@ void vMBMasterPortEventClose(void)
     }
 }
 
+// Reset the Modbus master stack internals after a timeout or error to recover from
+// transaction ID mismatches and stale events. This is a non-destructive reset that:
+//   1. Flushes the event queue (discards stale events)
+//   2. Force-releases the resource semaphore (xResourceMasterHdl)
+//   3. Clears confirmation event group bits
+//   4. Resets transaction ID and error type
+// Does NOT reinitialize UART, timers, or the FreeModbus FSM — those are handled
+// separately by eMBMasterDisable()/eMBMasterEnable().
+void vMBMasterHardReset(void)
+{
+    // Flush event queue — discard stale events from previous transactions
+    if (xQueueMasterHdl) {
+        xQueueReset(xQueueMasterHdl);
+    }
+
+    // Force-give resource semaphore (safe to give binary semaphore multiple times)
+    if (xResourceMasterHdl) {
+        xSemaphoreGive(xResourceMasterHdl);
+    }
+
+    // Clear all application-available bits in confirmation event group
+    // NOTE: Only bits 0-23 are available. Bits 24-31 are reserved by FreeRTOS
+    // and MUST NOT be cleared (asserts in xEventGroupClearBits).
+    if (xEventGroupMasterConfirmHdl) {
+        xEventGroupClearBits(xEventGroupMasterConfirmHdl, 0x00FFFFFF);
+    }
+
+    // Also clear the request event group to discard stale response/timeout events.
+    // Without this, a stale EV_MASTER_ERROR_RESPOND_TIMEOUT bit from a previous
+    // transaction could be seen by the next eMBMasterWaitRequestFinish() call,
+    // causing an immediate false timeout.
+    if (xEventGroupMasterHdl) {
+        xEventGroupClearBits(xEventGroupMasterHdl, 0x00FFFFFF);
+    }
+
+    // Reset transaction ID to prevent stale matches
+    atomic_store(&xTransactionID, 0);
+
+    // Reset error type to initial state
+    vMBMasterSetErrorType(EV_ERROR_INIT);
+}
+
 #endif
