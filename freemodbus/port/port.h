@@ -95,7 +95,7 @@
 
 // Set the API unlock time to maximum response time
 // The actual release time will be dependent on the timer time
-#define MB_MAX_RESPONSE_TIME_MS         (5000)
+#define MB_MAX_RESPONSE_TIME_MS         (2000)
 
 #define MB_TCP_FRAME_LOG_BUFSIZE        (256)
 
