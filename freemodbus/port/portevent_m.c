@@ -93,6 +93,9 @@ xMBMasterPortEventPost( eMBMasterEventEnum eEvent)
     
     if (eEvent & EV_MASTER_TRANS_START) {
         atomic_store(&(xTransactionID), xEvent.xPostTimestamp);
+        xEvent.xTransactionId = xEvent.xPostTimestamp; // Set new transaction ID at post time
+    } else {
+        xEvent.xTransactionId = atomic_load(&xTransactionID); // Capture current transaction ID at post time
     }
     xEvent.eEvent = (eEvent & ~EV_MASTER_TRANS_START);
 
@@ -119,7 +122,9 @@ xMBMasterPortEventGet(xMBMasterEventType *peEvent)
     BOOL xEventHappened = FALSE;
 
     if (xQueueReceive(xQueueMasterHdl, peEvent, portMAX_DELAY) == pdTRUE) {
-        peEvent->xTransactionId = atomic_load(&xTransactionID);
+        // NOTE: xTransactionId was already set at post time in xMBMasterPortEventPost().
+        // Do NOT overwrite it here — doing so would race with new transactions and
+        // cause stale timeout events to be misattributed to new transactions.
         // Set event bits in confirmation group (for synchronization with port task)
         xEventGroupSetBits(xEventGroupMasterConfirmHdl, peEvent->eEvent);
         peEvent->xGetTimestamp = esp_timer_get_time();
